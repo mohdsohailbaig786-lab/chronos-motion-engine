@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chronos Motion Engine — Historical Timeline Studio</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #171a21;
+      --panel-alt: #1f242e;
+      --border: #2a303c;
+      --text: #eef1f6;
+      --muted: #9aa3b2;
+      --accent: #e05a47;
+      --accent-hover: #f06b58;
+      --gold: #d4a359;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      height: 54px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 0.5px; }
+    .brand span.badge {
+      font-size: 11px; padding: 2px 7px; border-radius: 4px;
+      background: rgba(224,90,71,0.18); color: var(--accent); border: 1px solid rgba(224,90,71,0.4);
+    }
+    .top-actions { display: flex; gap: 8px; align-items: center; }
+    button, select, input, textarea {
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12.5px;
+      outline: none;
+    }
+    button { cursor: pointer; font-weight: 500; transition: 0.15s; }
+    button:hover { border-color: #4b5568; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    button.primary:hover { background: var(--accent-hover); }
+    button.small { padding: 4px 8px; font-size: 11.5px; }
+
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 270px 1fr 330px;
+      overflow: hidden;
+    }
+    .sidebar {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .sidebar.right { border-right: none; border-left: 1px solid var(--border); }
+    .section-title {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+      color: var(--muted); margin-bottom: 6px; font-weight: 700;
+    }
+    .card {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .row { display: flex; gap: 6px; align-items: center; }
+    .row > * { flex: 1; }
+    label { font-size: 11.5px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+
+    .scene-list { display: flex; flex-direction: column; gap: 6px; }
+    .scene-item {
+      padding: 8px 10px; border-radius: 6px; background: var(--panel-alt);
+      border: 1px solid var(--border); cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .scene-item.active { border-color: var(--accent); background: rgba(224,90,71,0.12); }
+
+    .stage-area {
+      display: flex;
+      flex-direction: column;
+      background: #090a0d;
+      overflow: hidden;
+    }
+    .canvas-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      position: relative;
+    }
+    canvas {
+      max-width: 100%;
+      max-height: 100%;
+      aspect-ratio: 16 / 9;
+      background: #12141a;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      box-shadow: 0 18px 50px rgba(0,0,0,0.6);
+    }
+    .transport {
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .transport input[type="range"] { flex: 1; padding: 0; }
+    .timecode { font-family: monospace; font-size: 12px; color: var(--muted); min-width: 95px; }
+    .item-box {
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      border-radius: 6px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span>CHRONOS MOTION ENGINE</span>
+    <span class="badge">HISTORICAL TIMELINE STUDIO</span>
+  </div>
+  <div class="top-actions">
+    <select id="templateSelect">
+      <option value="civilizations">Template: Rise of Civilizations</option>
+      <option value="india">Template: Indian Empires</option>
+      <option value="space">Template: Space & Modern Era</option>
+    </select>
+    <button onclick="loadSelectedTemplate()">Load Template</button>
+    <button onclick="exportJSON()">↓ Scene JSON</button>
+    <button onclick="document.getElementById('jsonFile').click()">↑ Import JSON</button>
+    <input type="file" id="jsonFile" accept=".json" style="display:none" onchange="importJSON(event)" />
+    <button class="primary" id="exportBtn" onclick="exportVideo()">Export Video ↗</button>
+  </div>
+</header>
+
+<div class="workspace">
+  <!-- LEFT SIDEBAR: SCENES -->
+  <aside class="sidebar">
+    <div>
+      <div class="section-title">Project</div>
+      <div class="card">
+        <label>Project Name
+          <input type="text" id="projectName" value="Rise of Civilizations" onchange="project.name=this.value" />
+        </label>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">Scenes</div>
+      <div class="card">
+        <div class="row">
+          <button onclick="addScene()">+ Scene</button>
+          <button onclick="deleteScene()">Delete</button>
+        </div>
+        <div class="row">
+          <button class="small" onclick="moveScene(-1)">↑ Earlier</button>
+          <button class="small" onclick="moveScene(1)">↓ Later</button>
+        </div>
+        <div class="scene-list" id="sceneList"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">Eras (Background Bands)</div>
+      <div class="card">
+        <button class="small" onclick="addEra()">+ Add Era Band</button>
+        <div id="eraList" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- CENTER: STAGE & TIMELINE -->
+  <main class="stage-area">
+    <div class="canvas-wrap">
+      <canvas id="stage" width="1280" height="720"></canvas>
+    </div>
+    <div class="transport">
+      <button onclick="playProject()">▶ Play</button>
+      <button onclick="pauseProject()">Ⅱ Pause</button>
+      <button onclick="stopProject()">■ Stop</button>
+      <input type="range" id="scrubber" min="0" max="100" step="0.01" value="0" oninput="scrubTo(this.value)" />
+      <span class="timecode" id="timecode">00.0s / 00.0s</span>
+      <span id="statusText" style="font-size:12px;color:var(--gold);">Ready</span>
+    </div>
+  </main>
+
+  <!-- RIGHT SIDEBAR: SCENE PROPERTIES -->
+  <aside class="sidebar right">
+    <div>
+      <div class="section-title">01 / Scene & Theme</div>
+      <div class="card">
+        <label>Scene Name
+          <input type="text" id="sceneName" oninput="updateSceneProp('name', this.value)" />
+        </label>
+        <div class="row">
+          <label>Duration (sec)
+            <input type="number" id="sceneDuration" min="2" max="60" step="0.5" oninput="updateSceneProp('duration', parseFloat(this.value)||5)" />
+          </label>
+          <label>Theme
+            <select id="sceneTheme" onchange="updateSceneProp('theme', this.value)">
+              <option value="parchment">Vintage Parchment</option>
+              <option value="atlas">Dark Atlas</option>
+              <option value="blueprint">Archive Blueprint</option>
+            </select>
+          </label>
+        </div>
+        <label>Atmosphere Particles
+          <select id="sceneParticles" onchange="updateSceneProp('particles', this.value)">
+            <option value="dust">Golden Dust</option>
+            <option value="embers">Embers</option>
+            <option value="stars">Deep Stars</option>
+            <option value="none">None</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">02 / Headline & Era Banner</div>
+      <div class="card">
+        <label>Main Title
+          <input type="text" id="sceneTitle" oninput="updateSceneProp('title', this.value)" />
+        </label>
+        <label>Subtitle / Narrative Note
+          <input type="text" id="sceneSubtitle" oninput="updateSceneProp('subtitle', this.value)" />
+        </label>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">03 / Camera Pan & Zoom (Years)</div>
+      <div class="card">
+        <div class="row">
+          <label>Start Year
+            <input type="number" id="camStartYear" oninput="updateSceneProp('startYear', parseFloat(this.value)||0)" />
+          </label>
+          <label>End Year
+            <input type="number" id="camEndYear" oninput="updateSceneProp('endYear', parseFloat(this.value)||0)" />
+          </label>
+        </div>
+        <div class="row">
+          <label>Start Zoom
+            <input type="number" id="camStartZoom" min="0.4" max="4" step="0.1" oninput="updateSceneProp('startZoom', parseFloat(this.value)||1)" />
+          </label>
+          <label>End Zoom
+            <input type="number" id="camEndZoom" min="0.4" max="4" step="0.1" oninput="updateSceneProp('endZoom', parseFloat(this.value)||1)" />
+          </label>
+        </div>
+        <label>Easing
+          <select id="camEasing" onchange="updateSceneProp('easing', this.value)">
+            <option value="easeInOut">Cinematic Ease In/Out</option>
+            <option value="easeOut">Ease Out</option>
+            <option value="linear">Linear</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">04 / Historical Milestones</div>
+      <div class="card">
+        <button class="small" onclick="addMilestone()">+ Add Event Milestone</button>
+        <div id="milestoneList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script>
+const TEMPLATES = {
+  civilizations: {
+    name: "Rise of Civilizations",
+    eras: [
+      { name: "Bronze Age", start: -3300, end: -1200, color: "rgba(212, 163, 89, 0.16)" },
+      { name: "Classical Antiquity", start: -800, end: 500, color: "rgba(224, 90, 71, 0.15)" },
+      { name: "Medieval Era", start: 500, end: 1500, color: "rgba(92, 141, 184, 0.15)" }
+    ],
+    scenes: [
+      {
+        name: "First Cities & Writing",
+        duration: 6,
+        theme: "parchment",
+        particles: "dust",
+        title: "Cradles of Civilization",
+        subtitle: "3300 BCE — 1200 BCE · Mesopotamia, Indus & Egypt",
+        startYear: -3400,
+        endYear: -1200,
+        startZoom: 1.0,
+        endZoom: 1.35,
+        easing: "easeInOut",
+        milestones: [
+          { year: -3200, label: "Cuneiform Script", detail: "Sumer, Mesopotamia", accent: "#e05a47" },
+          { year: -2600, label: "Indus Valley Peak", detail: "Mohenjo-daro & Harappa", accent: "#d4a359" },
+          { year: -2560, label: "Great Pyramid", detail: "Giza, Old Kingdom Egypt", accent: "#e05a47" },
+          { year: -1750, label: "Code of Hammurabi", detail: "Babylonian Law", accent: "#5c8db8" }
+        ]
+      },
+      {
+        name: "Classical Empires",
+        duration: 6,
+        theme: "atlas",
+        particles: "embers",
+        title: "Age of Empires & Philosophy",
+        subtitle: "600 BCE — 476 CE · Connected Trade & Ideas",
+        startYear: -700,
+        endYear: 500,
+        startZoom: 1.1,
+        endZoom: 1.4,
+        easing: "easeInOut",
+        milestones: [
+          { year: -550, label: "Achaemenid Empire", detail: "Cyrus the Great", accent: "#d4a359" },
+          { year: -322, label: "Maurya Empire", detail: "Chandragupta & Ashoka", accent: "#e05a47" },
+          { year: -27, label: "Roman Empire", detail: "Pax Romana Begins", accent: "#e05a47" },
+          { year: 320, label: "Gupta Golden Age", detail: "Science & Mathematics", accent: "#d4a359" }
+        ]
+      }
+    ]
+  },
+  india: {
+    name: "Indian Historical Eras",
+    eras: [
+      { name: "Vedic & Mahajanapada", start: -1500, end: -322, color: "rgba(212, 163, 89, 0.16)" },
+      { name: "Classical Dynasties", start: -322, end: 1200, color: "rgba(224, 90, 71, 0.15)" },
+      { name: "Medieval & Mughal", start: 1200, end: 1857, color: "rgba(92, 141, 184, 0.16)" }
+    ],
+    scenes: [
+      {
+        name: "Ancient India",
+        duration: 6,
+        theme: "parchment",
+        particles: "dust",
+        title: "Subcontinent Foundations",
+        subtitle: "From Mauryan Unification to Classical Art",
+        startYear: -400,
+        endYear: 600,
+        startZoom: 1.0,
+        endZoom: 1.3,
+        easing: "easeInOut",
+        milestones: [
+          { year: -322, label: "Mauryan Empire", detail: "Pataliputra Capital", accent: "#e05a47" },
+          { year: -268, label: "Reign of Ashoka", detail: "Rock & Pillar Edicts", accent: "#d4a359" },
+          { year: 320, label: "Gupta Empire", detail: "Aryabhata & Literature", accent: "#e05a47" }
+        ]
+      }
+    ]
+  },
+  space: {
+    name: "Modern Science & Space",
+    eras: [
+      { name: "Industrial Revolution", start: 1760, end: 1914, color: "rgba(212, 163, 89, 0.15)" },
+      { name: "Atomic & Space Age", start: 1945, end: 1991, color: "rgba(224, 90, 71, 0.15)" },
+      { name: "Information Era", start: 1991, end: 2030, color: "rgba(88, 179, 152, 0.15)" }
+    ],
+    scenes: [
+      {
+        name: "Humanity Leaves Earth",
+        duration: 6,
+        theme: "blueprint",
+        particles: "stars",
+        title: "The Space Race & Beyond",
+        subtitle: "1957 — 2026 · Orbit, Moon & Mars",
+        startYear: 1950,
+        endYear: 2026,
+        startZoom: 1.0,
+        endZoom: 1.4,
+        easing: "easeInOut",
+        milestones: [
+          { year: 1957, label: "Sputnik 1", detail: "First Artificial Satellite", accent: "#58b398" },
+          { year: 1969, label: "Apollo 11", detail: "First Humans on Moon", accent: "#e05a47" },
+          { year: 1998, label: "ISS Assembly", detail: "Orbital Laboratory", accent: "#d4a359" },
+          { year: 2023, label: "Chandrayaan-3", detail: "Lunar South Pole Landing", accent: "#e05a47" }
+        ]
+      }
+    ]
+  }
+};
+
+let project = JSON.parse(JSON.stringify(TEMPLATES.civilizations));
+let activeSceneIdx = 0;
+let isPlaying = false;
+let currentTime = 0;
+let lastFrameTs = 0;
+
+const canvas = document.getElementById("stage");
+const ctx = canvas.getContext("2d");
+
+const particles = Array.from({ length: 65 }, () => ({
+  x: Math.random() * 1280,
+  y: Math.random() * 720,
+  r: 1 + Math.random() * 2.2,
+  vx: -0.25 + Math.random() * 0.5,
+  vy: -0.35 - Math.random() * 0.4,
+  a: 0.2 + Math.random() * 0.6
+}));
+
+function formatYear(y) {
+  y = Math.round(y);
+  return y < 0 ? `${Math.abs(y)} BCE` : `${y} CE`;
+}
+
+function getTotalDuration() {
+  return project.scenes.reduce((sum, s) => sum + (s.duration || 5), 0);
+}
+
+function applyEasing(t, type) {
+  if (type === "linear") return t;
+  if (type === "easeOut") return 1 - Math.pow(1 - t, 3);
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+function getThemeColors(theme) {
+  if (theme === "parchment") {
+    return { bg: "#1c1813", grid: "rgba(212,163,89,0.12)", text: "#f5ebd6", sub: "#c4b496", axis: "#d4a359" };
+  }
+  if (theme === "blueprint") {
+    return { bg: "#0d1b2a", grid: "rgba(119,172,224,0.14)", text: "#e0f0ff", sub: "#8eb8e5", axis: "#58b398" };
+  }
+  return { bg: "#111319", grid: "rgba(255,255,255,0.07)", text: "#f2f4f8", sub: "#9aa3b2", axis: "#e05a47" };
+}
+
+function renderFrame(timeSec) {
+  const total = getTotalDuration();
+  let acc = 0;
+  let scene = project.scenes[0];
+  let localT = 0;
+
+  for (let i = 0; i < project.scenes.length; i++) {
+    const s = project.scenes[i];
+    if (timeSec <= acc + s.duration || i === project.scenes.length - 1) {
+      scene = s;
+      localT = Math.min(1, Math.max(0, (timeSec - acc) / s.duration));
+      break;
+    }
+    acc += s.duration;
+  }
+
+  const eased = applyEasing(localT, scene.easing);
+  const camYear = scene.startYear + (scene.endYear - scene.startYear) * eased;
+  const zoom = scene.startZoom + (scene.endZoom - scene.startZoom) * eased;
+  const colors = getThemeColors(scene.theme);
+
+  // Background
+  ctx.fillStyle = colors.bg;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Subtle Grid
+  ctx.strokeStyle = colors.grid;
+  ctx.lineWidth = 1;
+  for (let x = 0; x < canvas.width; x += 80) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+  }
+  for (let y = 0; y < canvas.height; y += 80) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+  }
+
+  const pxPerYear = 0.55 * zoom;
+  const centerX = canvas.width / 2;
+  const axisY = 445;
+
+  // Era Bands
+  project.eras.forEach(era => {
+    const x1 = centerX + (era.start - camYear) * pxPerYear;
+    const x2 = centerX + (era.end - camYear) * pxPerYear;
+    if (x2 < 0 || x1 > canvas.width) return;
+    ctx.fillStyle = era.color;
+    ctx.fillRect(x1, 210, x2 - x1, 390);
+    ctx.fillStyle = colors.sub;
+    ctx.font = "600 13px sans-serif";
+    ctx.fillText(era.name.toUpperCase(), Math.max(24, x1 + 12), 234);
+  });
+
+  // Particles
+  if (scene.particles !== "none") {
+    particles.forEach(p => {
+      p.x += p.vx;
+      p.y += scene.particles === "stars" ? 0 : p.vy;
+      if (p.x < 0) p.x = 1280;
+      if (p.x > 1280) p.x = 0;
+      if (p.y < 0) p.y = 720;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = scene.particles === "embers"
+        ? `rgba(224,90,71,${p.a})`
+        : scene.particles === "stars"
+        ? `rgba(255,255,255,${p.a})`
+        : `rgba(212,163,89,${p.a * 0.7})`;
+      ctx.fill();
+    });
+  }
+
+  // Main Timeline Axis
+  ctx.strokeStyle = colors.axis;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, axisY);
+  ctx.lineTo(canvas.width, axisY);
+  ctx.stroke();
+
+  // Year Ticks
+  const step = zoom > 1.8 ? 100 : zoom > 1.1 ? 250 : 500;
+  const minYear = Math.floor((camYear - centerX / pxPerYear) / step) * step;
+  const maxYear = Math.ceil((camYear + centerX / pxPerYear) / step) * step;
+
+  ctx.font = "12px monospace";
+  ctx.fillStyle = colors.sub;
+  for (let y = minYear; y <= maxYear; y += step) {
+    const x = centerX + (y - camYear) * pxPerYear;
+    ctx.beginPath();
+    ctx.moveTo(x, axisY - 8);
+    ctx.lineTo(x, axisY + 8);
+    ctx.strokeStyle = colors.sub;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillText(formatYear(y), x - 26, axisY + 26);
+  }
+
+  // Milestones
+  scene.milestones.forEach((m, idx) => {
+    const x = centerX + (m.year - camYear) * pxPerYear;
+    if (x < -150 || x > canvas.width + 150) return;
+    const isTop = idx % 2 === 0;
+    const stemLen = isTop ? -95 : 85;
+    const distFromCenter = Math.abs(x - centerX);
+    const focusAlpha = Math.max(0.35, 1 - distFromCenter / 680);
+
+    ctx.save();
+    ctx.globalAlpha = focusAlpha;
+
+    // Stem
+    ctx.strokeStyle = m.accent || "#e05a47";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, axisY);
+    ctx.lineTo(x, axisY + stemLen);
+    ctx.stroke();
+
+    // Node Dot
+    ctx.beginPath();
+    ctx.arc(x, axisY, 7, 0, Math.PI * 2);
+    ctx.fillStyle = m.accent || "#e05a47";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = colors.bg;
+    ctx.stroke();
+
+    // Label Card
+    const cardY = isTop ? axisY + stemLen - 54 : axisY + stemLen + 8;
+    ctx.fillStyle = "rgba(15,17,22,0.85)";
+    ctx.strokeStyle = m.accent || "#e05a47";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(x - 105, cardY, 210, 48, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = m.accent || "#e05a47";
+    ctx.font = "bold 11px monospace";
+    ctx.fillText(formatYear(m.year), x - 95, cardY + 16);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 13px sans-serif";
+    ctx.fillText(m.label, x - 95, cardY + 32);
+
+    ctx.fillStyle = "#aab3c2";
+    ctx.font = "11px sans-serif";
+    ctx.fillText(m.detail || "", x - 95, cardY + 44);
+
+    ctx.restore();
+  });
+
+  // Top Header Title Overlay
+  const titleAlpha = Math.min(1, localT * 4);
+  ctx.save();
+  ctx.globalAlpha = titleAlpha;
+  ctx.fillStyle = colors.text;
+  ctx.font = "700 38px Georgia, serif";
+  ctx.fillText(scene.title || "", 56, 86);
+
+  ctx.fillStyle = colors.sub;
+  ctx.font = "16px sans-serif";
+  ctx.fillText(scene.subtitle || "", 56, 116);
+
+  // Current Camera Year HUD
+  ctx.fillStyle = colors.axis;
+  ctx.font = "bold 15px monospace";
+  ctx.fillText(`FOCUS: ${formatYear(camYear)}`, 56, 148);
+  ctx.restore();
+
+  // Update Transport UI
+  document.getElementById("timecode").textContent = `${timeSec.toFixed(1)}s / ${total.toFixed(1)}s`;
+  document.getElementById("scrubber").max = total;
+  document.getElementById("scrubber").value = timeSec;
+}
+
+function loop(ts) {
+  if (!isPlaying) return;
+  if (!lastFrameTs) lastFrameTs = ts;
+  const dt = (ts - lastFrameTs) / 1000;
+  lastFrameTs = ts;
+  currentTime += dt;
+  const total = getTotalDuration();
+  if (currentTime >= total) {
+    currentTime = total;
+    isPlaying = false;
+    document.getElementById("statusText").textContent = "Finished";
+  }
+  renderFrame(currentTime);
+  if (isPlaying) requestAnimationFrame(loop);
+}
+
+function playProject() {
+  if (currentTime >= getTotalDuration()) currentTime = 0;
+  isPlaying = true;
+  lastFrameTs = 0;
+  document.getElementById("statusText").textContent = "Playing";
+  requestAnimationFrame(loop);
+}
+
+function pauseProject() {
+  isPlaying = false;
+  document.getElementById("statusText").textContent = "Paused";
+}
+
+function stopProject() {
+  isPlaying = false;
+  currentTime = 0;
+  document.getElementById("statusText").textContent = "Ready";
+  renderFrame(0);
+}
+
+function scrubTo(val) {
+  isPlaying = false;
+  currentTime = parseFloat(val);
+  renderFrame(currentTime);
+}
+
+function refreshUI() {
+  document.getElementById("projectName").value = project.name;
+  const sceneList = document.getElementById("sceneList");
+  sceneList.innerHTML = "";
+  project.scenes.forEach((s, idx) => {
+    const div = document.createElement("div");
+    div.className = "scene-item" + (idx === activeSceneIdx ? " active" : "");
+    div.innerHTML = `<span>${idx + 1}. ${s.name}</span><span style="color:var(--muted);font-size:11px;">${s.duration}s</span>`;
+    div.onclick = () => { activeSceneIdx = idx; refreshUI(); renderFrame(currentTime); };
+    sceneList.appendChild(div);
+  });
+
+  // Eras
+  const eraList = document.getElementById("eraList");
+  eraList.innerHTML = "";
+  project.eras.forEach((e, idx) => {
+    const box = document.createElement("div");
+    box.className = "item-box";
+    box.innerHTML = `
+      <div class="row">
+        <input value="${e.name}" onchange="project.eras[${idx}].name=this.value;renderFrame(currentTime)" />
+        <button class="small" onclick="project.eras.splice(${idx},1);refreshUI();renderFrame(currentTime)">✕</button>
+      </div>
+      <div class="row">
+        <input type="number" value="${e.start}" onchange="project.eras[${idx}].start=parseFloat(this.value);renderFrame(currentTime)" />
+        <input type="number" value="${e.end}" onchange="project.eras[${idx}].end=parseFloat(this.value);renderFrame(currentTime)" />
+      </div>
+    `;
+    eraList.appendChild(box);
+  });
+
+  // Active Scene Properties
+  const s = project.scenes[activeSceneIdx];
+  if (!s) return;
+  document.getElementById("sceneName").value = s.name;
+  document.getElementById("sceneDuration").value = s.duration;
+  document.getElementById("sceneTheme").value = s.theme;
+  document.getElementById("sceneParticles").value = s.particles;
+  document.getElementById("sceneTitle").value = s.title;
+  document.getElementById("sceneSubtitle").value = s.subtitle;
+  document.getElementById("camStartYear").value = s.startYear;
+  document.getElementById("camEndYear").value = s.endYear;
+  document.getElementById("camStartZoom").value = s.startZoom;
+  document.getElementById("camEndZoom").value = s.endZoom;
+  document.getElementById("camEasing").value = s.easing;
+
+  // Milestones
+  const mList = document.getElementById("milestoneList");
+  mList.innerHTML = "";
+  s.milestones.forEach((m, idx) => {
+    const box = document.createElement("div");
+    box.className = "item-box";
+    box.innerHTML = `
+      <div class="row">
+        <input type="number" value="${m.year}" placeholder="Year" onchange="project.scenes[${activeSceneIdx}].milestones[${idx}].year=parseFloat(this.value);renderFrame(currentTime)" />
+        <input type="color" value="${m.accent || '#e05a47'}" style="max-width:44px;padding:2px;" onchange="project.scenes[${activeSceneIdx}].milestones[${idx}].accent=this.value;renderFrame(currentTime)" />
+        <button class="small" style="max-width:34px;" onclick="project.scenes[${activeSceneIdx}].milestones.splice(${idx},1);refreshUI();renderFrame(currentTime)">✕</button>
+      </div>
+      <input value="${m.label}" placeholder="Event Title" onchange="project.scenes[${activeSceneIdx}].milestones[${idx}].label=this.value;renderFrame(currentTime)" />
+      <input value="${m.detail || ''}" placeholder="Location / Note" onchange="project.scenes[${activeSceneIdx}].milestones[${idx}].detail=this.value;renderFrame(currentTime)" />
+    `;
+    mList.appendChild(box);
+  });
+}
+
+function updateSceneProp(key, val) {
+  project.scenes[activeSceneIdx][key] = val;
+  refreshUI();
+  renderFrame(currentTime);
+}
+
+function addScene() {
+  project.scenes.push({
+    name: "New Historical Scene",
+    duration: 5,
+    theme: "atlas",
+    particles: "dust",
+    title: "New Era Title",
+    subtitle: "Describe the historical shift",
+    startYear: 0,
+    endYear: 500,
+    startZoom: 1,
+    endZoom: 1.3,
+    easing: "easeInOut",
+    milestones: [{ year: 250, label: "Key Turning Point", detail: "Region", accent: "#e05a47" }]
+  });
+  activeSceneIdx = project.scenes.length - 1;
+  refreshUI();
+  renderFrame(currentTime);
+}
+
+function deleteScene() {
+  if (project.scenes.length <= 1) return;
+  project.scenes.splice(activeSceneIdx, 1);
+  activeSceneIdx = Math.max(0, activeSceneIdx - 1);
+  refreshUI();
+  renderFrame(currentTime);
+}
+
+function moveScene(dir) {
+  const target = activeSceneIdx + dir;
+  if (target < 0 || target >= project.scenes.length) return;
+  const temp = project.scenes[activeSceneIdx];
+  project.scenes[activeSceneIdx] = project.scenes[target];
+  project.scenes[target] = temp;
+  activeSceneIdx = target;
+  refreshUI();
+  renderFrame(currentTime);
+}
+
+function addEra() {
+  project.eras.push({ name: "New Era", start: 0, end: 500, color: "rgba(212, 163, 89, 0.15)" });
+  refreshUI();
+  renderFrame(currentTime);
+}
+
+function addMilestone() {
+  const s = project.scenes[activeSceneIdx];
+  const mid = Math.round((s.startYear + s.endYear) / 2);
+  s.milestones.push({ year: mid, label: "Historical Event", detail: "Location", accent: "#e05a47" });
+  refreshUI();
+  renderFrame(currentTime);
+}
+
+function loadSelectedTemplate() {
+  const key = document.getElementById("templateSelect").value;
+  project = JSON.parse(JSON.stringify(TEMPLATES[key]));
+  activeSceneIdx = 0;
+  currentTime = 0;
+  refreshUI();
+  renderFrame(0);
+}
+
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(project, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${project.name.toLowerCase().replace(/\s+/g, "-")}.json`;
+  a.click();
+}
+
+function importJSON(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    project = JSON.parse(ev.target.result);
+    activeSceneIdx = 0;
+    currentTime = 0;
+    refreshUI();
+    renderFrame(0);
+  };
+  reader.readAsText(file);
+}
+
+function exportVideo() {
+  const status = document.getElementById("statusText");
+  const btn = document.getElementById("exportBtn");
+  btn.disabled = true;
+  status.textContent = "Rendering video...";
+
+  const stream = canvas.captureStream(30);
+  const recorder = new MediaRecorder(stream, { mimeType: "video/webm" });
+  const chunks = [];
+
+  recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+  recorder.onstop = () => {
+    const blob = new Blob(chunks, { type: "video/webm" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${project.name.toLowerCase().replace(/\s+/g, "-")}.webm`;
+    a.click();
+    btn.disabled = false;
+    status.textContent = "Export complete!";
+  };
+
+  currentTime = 0;
+  isPlaying = false;
+  recorder.start();
+
+  const total = getTotalDuration();
+  let start = performance.now();
+  function renderExport(now) {
+    const t = (now - start) / 1000;
+    if (t <= total) {
+      renderFrame(t);
+      requestAnimationFrame(renderExport);
+    } else {
+      renderFrame(total);
+      recorder.stop();
+    }
+  }
+  requestAnimationFrame(renderExport);
+}
+
+refreshUI();
+renderFrame(0);
+</script>
+</body>
+</html>
