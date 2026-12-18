@@ -139,6 +139,32 @@
       flex-direction: column;
       gap: 6px;
     }
+
+    /* Audit: phone layout and touch targets; desktop workspace stays unchanged. */
+    @media (max-width: 900px) {
+      body { height: auto; min-height: 100vh; overflow: auto; }
+      header { height: auto; min-height: 54px; flex-wrap: wrap; gap: 12px; padding: 14px; }
+      .brand, .top-actions { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+      .top-actions { width: 100%; }
+      .top-actions select { flex: 1 1 200px; min-width: 0; max-width: 100%; }
+      .workspace { flex: none; grid-template-columns: minmax(0, 1fr); overflow: visible; }
+      .workspace > *, .row > *, .card, .item-box { min-width: 0; }
+      .stage-area { grid-row: 1; }
+      .canvas-wrap { flex: none; min-height: 220px; padding: 10px; }
+      canvas { width: 100%; height: auto; }
+      .sidebar { overflow: visible; border: 0; border-top: 1px solid var(--border); }
+      .sidebar.right { border-left: 0; }
+      .transport { flex-wrap: wrap; padding: 10px; gap: 8px; }
+      .transport input[type="range"] { flex: 1 1 100%; min-width: 0; }
+      .row { flex-wrap: wrap; }
+      .row > label { flex-basis: 110px; }
+      input, select, textarea { min-width: 0; max-width: 100%; }
+      button, button.small, input:not([type="file"]), select, textarea, .scene-item {
+        min-height: 44px;
+      }
+      button, button.small { min-width: 44px; }
+      input, select, textarea { font-size: 16px; }
+    }
   </style>
 </head>
 <body>
